@@ -703,8 +703,8 @@ const roomHTML = (r, i, nav) => {
 </article>`;
 };
 $('rooms').innerHTML = ROOMS.map((r, i) => roomHTML(r, i)).join('') + PAGES.map((r, i) => roomHTML(r, i + 3)).join('');
-$('menuList').innerHTML = [['#home', '', 'Home'], ['#about', '', 'About me'], ['#research', '', 'Research'], ['#papers', '', 'Publications'], ['#talks', '', 'Talks & posters'], ['#teaching', '', 'Teaching'],
-  ['#outreach', '', 'Outreach & community engagement'], ['#lens', '', 'Photo gallery'], ['#cv', '', 'CV'], ['#contact', '', 'Contact']]
+$('menuList').innerHTML = [['#home', '', 'Home'], ['#research', '', 'Research'], ['#papers', '', 'Publications'], ['#talks', '', 'Talks & posters'], ['#teaching', '', 'Teaching'],
+  ['#outreach', '', 'Outreach & community engagement'], ['#lens', '', 'Photo gallery'], ['#about', '', 'About me'], ['#cv', '', 'CV'], ['#contact', '', 'Contact']]
   .map(([h, k, t]) => `<li><a href="${h}"><span class="ser">${k}</span><span class="disp">${t}</span></a></li>`).join('');
 
 /* ---------- stories: each outreach card opens its own page, Dazed-style ---------- */
@@ -1209,7 +1209,13 @@ async function boot3D() {
   /* dome ribs */
   { const m = new THREE.MeshStandardMaterial({color: 0x7f7666, roughness: .7});
     const azS = Math.atan2(-Math.sin(SLIT_YAW), -Math.cos(SLIT_YAW)); for (let i = 0; i < 16; i++) { const az = i / 16 * Math.PI * 2; if (Math.abs(Math.sin(az - azS)) * R < 1.8) continue;
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(R - .05, .06, 6, 28, 68 * D), m); rib.rotation.y = az - Math.PI / 2; rib.position.y = H; obs.add(rib); } }
+      const off = Math.abs(Math.sin(az - azS)) * R, emax = Math.min(68 * D, Math.acos(Math.min(1, (SLIT / 2 + .3) / off)) - 2 * D);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(R - .05, .06, 6, 28, emax), m); rib.rotation.y = az - Math.PI / 2; rib.position.y = H; obs.add(rib); }
+    /* a crown ring where the ribs end, broken where the slit opens, so no rib stops in mid-air */
+    const rc = (R - .05) * Math.cos(68 * D), yc = H + (R - .05) * Math.sin(68 * D), dl = Math.asin(Math.min(1, (SLIT / 2 + .3) / rc));
+    for (const a0 of [azS + dl, azS + Math.PI + dl]) { const pts = [];
+      for (let k = 0; k <= 24; k++) { const a = a0 + (Math.PI - 2 * dl) * k / 24; pts.push(V(Math.sin(a) * rc, yc, Math.cos(a) * rc)); }
+      obs.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, .07, 6), m)); } }
 
   /* telescope: a fork-mounted reflector with an open Serrurier truss, aimed out of the slit */
   const steel = new THREE.MeshStandardMaterial({color: 0x34465a, roughness: .45, metalness: .35});   // pier and fork
@@ -1543,6 +1549,27 @@ async function boot3D() {
   const walk = {x: 0, z: 7.15, y: 2.35, tx: 0, tz: 7.15};
   const DESK_C = (() => { const a = 3.5 * Math.PI * 2 / (N + 1); return [Math.sin(a) * 6.3, Math.cos(a) * 6.3]; })();
   let nearI = -1, nearT = 0, cPitch = 0;
+  /* two glowing spots on the floor, either side of the telescope: click one and you walk there */
+  const SPOTS = [105, 255].map(deg => { const a = deg * Math.PI / 180, x = Math.sin(a) * 4, z = Math.cos(a) * 4;
+    const g = new THREE.Group(); g.position.set(x, .025, z);
+    const ringM = new THREE.MeshBasicMaterial({color: 0xFFF1E0, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending});
+    const dotM = new THREE.MeshBasicMaterial({color: 0xFF7A4A, transparent: true, opacity: .38, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending});
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.5, .64, 56), ringM); ring.rotation.x = -Math.PI / 2; g.add(ring);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.5, 48), dotM); dot.rotation.x = -Math.PI / 2; g.add(dot);
+    const hit = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({visible: false})); hit.rotation.x = -Math.PI / 2; g.add(hit);
+    obs.add(g); return {g, ring, ringM, dotM, hit, x, z, fx: 0, fz: -R}; });
+  const spotHits = SPOTS.map(p => p.hit);
+  SPOTS.forEach((p, k) => { p.hit.userData.k = k; p.fx = p.x * .35; });
+  function goSpot(k) {   /* glide around the telescope (never through it) to a floor spot, turning to face the back of the dome */
+    const p = SPOTS[k]; if (cur >= 0) toWalk();
+    const a0 = Math.atan2(walk.x, walk.z), r0 = Math.hypot(walk.x, walk.z), a1 = Math.atan2(p.x, p.z), r1 = Math.hypot(p.x, p.z);
+    let da = a1 - a0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+    const y0 = cYaw; let y1 = Math.atan2(p.fx - p.x, p.fz - p.z) - baseYaw(); while (y1 - y0 > Math.PI) y1 -= Math.PI * 2; while (y1 - y0 < -Math.PI) y1 += Math.PI * 2;
+    const p0 = cPitch; state = 'flying'; hintOff();
+    return fly(1700, e => { const k2 = ease(e), a = a0 + da * k2, r = r0 + (r1 - r0) * k2;
+      walk.x = walk.tx = Math.sin(a) * r; walk.z = walk.tz = Math.cos(a) * r; cPitch = p0 * (1 - k2); lookCenter(y0 + (y1 - y0) * k2); })
+      .then(() => { wOff = cYaw + ptr.sx * 1.6; state = 'hall'; });
+  }
   function walkReset() { const c = api.centerPose(); walk.x = walk.tx = c.pos.x; walk.z = walk.tz = c.pos.z; walk.y = c.pos.y; }
   function walkBy(d) {
     const v = pose.look.clone().sub(pose.pos), yaw = Math.atan2(v.x, v.z);
@@ -1600,9 +1627,10 @@ async function boot3D() {
         return;
       }
     }
-    ndc.set(ptr.x, -ptr.y); ray.setFromCamera(ndc, camera);
+    ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+    const sh = ray.intersectObjects(spotHits.filter(h => h.parent.visible))[0]; SPOTS.forEach((p, k) => { p.hot = !!sh && sh.object.userData.k === k; });
     const hit = ray.intersectObjects(photos)[0]; hover = hit ? hit.object.userData.i : -1;
-    canvas.style.cursor = hover >= 0 ? 'pointer' : 'grab';
+    canvas.style.cursor = hover >= 0 || sh ? 'pointer' : 'grab';
   });
   canvas.addEventListener('pointerdown', e => {
     if (state !== 'hall' || flight) { down = null; return; }
@@ -1628,6 +1656,8 @@ async function boot3D() {
     const d = down; down = null; canvas.style.cursor = 'grab';
     if (d.moved) { if (cur >= 0) { state = 'flying'; api.turn(cur, 520).then(() => { state = 'hall'; }); } return; }   // settle on the nearest door
     ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+    const sh = ray.intersectObjects(spotHits.filter(h => h.parent.visible))[0];
+    if (sh) { goSpot(sh.object.userData.k); return; }
     const hit = ray.intersectObjects(photos)[0];
     if (!hit) return; const i = hit.object.userData.i;
     if (i === cur || cur < 0) location.hash = ROOMS[i].id; else { const dd = ((i - cur + N + N / 2) % N) - N / 2; step(Math.sign(dd) || 1); }
@@ -1642,10 +1672,13 @@ async function boot3D() {
     const t = (now - t0) / 1000;
     if (!RM) sky.quaternion.setFromAxisAngle(POLE, -t * .035);
     ptr.sx += (ptr.x - ptr.sx) * .05; ptr.sy += (ptr.y - ptr.sy) * .05;
+    for (const p of SPOTS) { const here = cur < 0 && Math.hypot(walk.x - p.x, walk.z - p.z) < 1.1;
+      p.g.visible = !here && (state === 'hall' || state === 'flying'); const pul = 1 + .07 * Math.sin(t * 2.6);
+      p.ring.scale.setScalar(p.hot ? 1.15 : pul); p.ringM.opacity = 1; p.dotM.opacity = p.hot ? .6 : .38; }
     if (state === 'hall' && cur < 0 && !flight) {
       const c = api.centerPose();
       walk.x += (walk.tx - walk.x) * .14; walk.z += (walk.tz - walk.z) * .14; walk.y += (c.pos.y - walk.y) * .08; pose.fov += (c.fov - pose.fov) * .08;
-      if (mouseLook) { const tgt = wOff - ptr.sx * 1.6; cPitch += (Math.max(-.45, Math.min(1.15, -ptr.sy * 1.3)) - cPitch) * .06; lookCenter(cYaw + (tgt - cYaw) * .06); } else { cPitch += (0 - cPitch) * .08; lookCenter(cYaw); }
+      if (mouseLook) { const tgt = wOff - ptr.sx * 1.6; cPitch += (Math.min(1.15, Math.max(0, -ptr.sy - .2) * 1.6) - cPitch) * .06; lookCenter(cYaw + (tgt - cYaw) * .06); } else { cPitch += (0 - cPitch) * .08; lookCenter(cYaw); }
       if (now - nearT > 150) { nearT = now; const ni = nearDoor(); if (ni !== nearI) { nearI = ni; setNear(ni); } }
     } else nearI = -1;
     camera.position.copy(pose.pos);
