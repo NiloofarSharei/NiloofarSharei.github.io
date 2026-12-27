@@ -105,7 +105,8 @@ button,.btn{font:inherit;cursor:pointer}
 
 <style>
 #hall{position:absolute;left:0;right:0;bottom:0;padding:0 clamp(16px,3.5vw,48px) clamp(24px,5vh,56px);display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;pointer-events:none}
-#hall>*{pointer-events:auto}
+#hall>*{pointer-events:none}
+#hall a,#hall button{pointer-events:auto}
 .h-ch{margin:0 0 2px;font-size:clamp(22px,2vw,30px);color:var(--ha)}
 #hall h2{margin:0;font-size:clamp(72px,10vw,150px)}
 .h-line{margin:10px 0 18px;color:#D7D1C4;font-size:16px;max-width:40ch}
@@ -768,8 +769,7 @@ function fillEmbeds(root) {
   });
   root.querySelectorAll('.ig-post').forEach(d => {     // the post itself, sitting in the text like on Dazed
     const u = d.dataset.ig;
-    d.innerHTML = EMBED_OK ? `<iframe class="ig" src="${u}embed/captioned/" loading="lazy" title="AURORA post on Instagram"></iframe>`
-      : `<div class="ig-top"><img loading="lazy" decoding="async" src="img/aurora/aurora-logo.jpg" alt=""><span><b>ucr.aurora</b><small>University of California, Riverside</small></span><a href="https://www.instagram.com/ucr.aurora/" target="_blank" rel="noopener">View profile</a></div>
+    d.innerHTML = `<div class="ig-top"><img loading="lazy" decoding="async" src="img/aurora/aurora-logo.jpg" alt=""><span><b>ucr.aurora</b><small>University of California, Riverside</small></span><a href="https://www.instagram.com/ucr.aurora/" target="_blank" rel="noopener">View profile</a></div>
          <a href="${u}" target="_blank" rel="noopener" class="ig-img"><img loading="lazy" src="${d.dataset.img}" alt="${d.dataset.alt}"></a>
          <div class="ig-cap"><b>ucr.aurora</b> ${d.dataset.cap}<a href="${u}" target="_blank" rel="noopener">View more on Instagram</a><time>${d.dataset.date}</time></div>`;
   });
@@ -791,7 +791,7 @@ function showUI(s) {
 }
 function setHall(i) {
   const c = i < 0; $('hall').classList.toggle('center', c); $('hDoors').hidden = !c; $('hEnter').hidden = c;
-  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = 'Look around and click a doorway, or pick a room:'; return; }
+  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = matchMedia('(pointer:coarse)').matches ? 'Drag to look around and tap a doorway, or pick a room:' : 'Look around and click a doorway, or pick a room:'; return; }
   const r = ROOMS[i], p = ROOMS[(i + N - 1) % N], n = ROOMS[(i + 1) % N];
   $('hName').textContent = r.name; $('hName').style.fontSize = r.name.length > 16 ? 'clamp(46px,6vw,96px)' : '';
   $('hLine').textContent = r.line;
