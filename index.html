@@ -78,6 +78,8 @@ button,.btn{font:inherit;cursor:pointer}
 <style>
 #landing{position:absolute;inset:0;padding:clamp(84px,11vh,112px) clamp(16px,3.5vw,48px) clamp(24px,5vh,56px);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:24px 48px;align-items:end;pointer-events:none}
 #landing>*{pointer-events:auto}
+#landing .byline{pointer-events:none}
+#landing .byline>*{pointer-events:auto}
 #landing h1{margin:0;font-size:clamp(76px,12vw,190px);grid-column:1/-1;align-self:start;pointer-events:none;text-shadow:0 2px 40px rgba(5,7,11,.35)}
 #landing .hi{display:block;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-stretch:normal;text-transform:none;letter-spacing:0;font-size:max(30px,.26em);line-height:1.1;margin:0 0 .06em .04em;color:#E8E1D3}
 #landing .byline{grid-row:3;display:flex;gap:clamp(16px,2vw,28px);align-items:flex-end}.byline img{width:clamp(120px,15vw,240px);aspect-ratio:4/5;object-fit:cover;flex:none;border-radius:4px;box-shadow:0 14px 44px rgba(0,0,0,.55);outline:1px solid rgba(236,230,217,.18);outline-offset:6px}#landing .l-side{grid-row:3}
@@ -93,6 +95,9 @@ button,.btn{font:inherit;cursor:pointer}
 .replay{display:inline-block;background:none;border:0;padding:8px 0 0;color:#C9D7E4;text-decoration:underline;text-decoration-color:var(--ha);text-underline-offset:4px;font:inherit;cursor:pointer}
 .replay:hover{color:var(--ha)}
 @media(max-width:760px){#landing{grid-template-columns:1fr;grid-template-rows:auto 1fr auto auto}#landing .l-side{grid-row:4;justify-self:start}#landing h1{font-size:64px}.byline img{width:96px}#landing .lead{font-size:16px}}
+/* shorter phones (everything below a Pro Max): tighter so the dome keeps its own space between the name and the text */
+@media(max-width:760px) and (max-height:860px){#landing{padding-top:74px;row-gap:14px}#landing h1{font-size:54px}#landing .hi{font-size:26px}.byline img{width:78px}#landing .lead{font-size:14.5px;line-height:1.38}#landing .note{display:none}#enterBtn{min-height:46px}}
+@media(max-width:760px) and (max-height:640px){#landing{padding-top:68px}#landing h1{font-size:44px}#landing .hi{font-size:22px}.byline img{display:none}#landing .lead{font-size:14px}}
 </style>
   <section id="landing" aria-labelledby="who">
     <h1 class="disp" id="who"><span class="hi">Hi, I'm</span>Niloofar<br>Sharei</h1>
@@ -136,8 +141,8 @@ button,.btn{font:inherit;cursor:pointer}
       <button type="button" id="hNext"><span class="ser" id="nCh">Next →</span><span class="disp" id="nName">Papers</span></button>
     </nav>
   </section>
-  <p class="hint" id="hint" hidden>Scroll or use the arrow keys to walk, move the mouse to look around. Click a doorway to go in.</p>
-  <script>if (matchMedia('(pointer:coarse)').matches) document.getElementById('hint').textContent = 'Drag sideways to look around, drag up to walk. Tap a doorway to go in.';</script>
+  <p class="hint" id="hint" hidden>Scroll, use the arrow keys or click the floor to walk; move the mouse to look around. Click a doorway to go in.</p>
+  <script>if (matchMedia('(pointer:coarse)').matches) document.getElementById('hint').textContent = 'Drag to look around, tap the floor to walk. Tap a doorway to go in.';</script>
 </div>
 
 <style>
@@ -803,7 +808,7 @@ function setNear(i) {   /* while walking, name the doorway you're facing */
 function setHall(i) {
   $('hint').classList.toggle('off', hintDone || i >= 0);
   const c = i < 0; $('hall').classList.toggle('center', c); $('hDoors').hidden = !c; $('hEnter').hidden = c;
-  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = matchMedia('(pointer:coarse)').matches ? 'Drag sideways to look, drag up to walk. Tap a doorway, or pick a room:' : 'Scroll or use the arrow keys to walk around. Click a doorway, or pick a room:'; return; }
+  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = matchMedia('(pointer:coarse)').matches ? 'Drag to look around, tap the floor to walk. Tap a doorway, or pick a room:' : 'Scroll, use the arrow keys or click the floor to walk. Click a doorway, or pick a room:'; return; }
   const r = ROOMS[i], p = ROOMS[(i + N - 1) % N], n = ROOMS[(i + 1) % N];
   $('hName').textContent = r.name; $('hName').style.fontSize = r.name.length > 16 ? 'clamp(46px,6vw,96px)' : '';
   $('hLine').textContent = r.line;
@@ -899,8 +904,8 @@ async function route() {
     }
     if (state === 'landing') {
       state = 'flying'; showUI('flying');
-      await gl.toDoor(); cur = -1; setHall(cur);
-      const walk = gl.toCenter(); setTimeout(() => { if (state === 'flying') { showUI('hall'); $('hint').hidden = true; } }, RM ? 0 : 450);
+      cur = -1; setHall(cur);
+      const walk = gl.enterDome(); setTimeout(() => { if (state === 'flying') { showUI('hall'); $('hint').hidden = true; } }, RM ? 0 : 3700);
       await walk; if (state !== 'flying') return; sky.pause(); state = 'hall'; showUI('hall'); return;
     }
     if (state !== 'hall') { gl.atCenter(); cur = -1; state = 'hall'; setHall(cur); showUI('hall'); }
@@ -1485,6 +1490,13 @@ async function boot3D() {
     turnBy(a) { wOff += a; if (!mouseLook) cYaw += a; },
     toWalk() { toWalk(); },
     nearSide(i) { let d = Math.atan2(pose.pos.x, pose.pos.z) - ANG(i); while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return Math.hypot(pose.pos.x, pose.pos.z) > 2 && Math.abs(d) < 1.25; },
+    enterDome() {
+      const c = api.centerPose(), f0 = pose.fov;
+      const P = new THREE.CatmullRomCurve3([pose.pos.clone(), V(-2.5, hgt(-2.5, 32) + 2.2, 32), V(-.6, 1.9, 15), V(0, 1.9, 8.9), c.pos.clone()]);
+      const L = new THREE.CatmullRomCurve3([pose.look.clone(), V(-3, 6, -6), V(0, 4.2, -4), V(0, 3.6, -5), c.look.clone()]);
+      return fly(4600, e => { const k = e < .5 ? 2 * e * e : 1 - (-2 * e + 2) ** 2 / 2, kk = Math.min(k, .9999); P.getPointAt(kk, pose.pos); L.getPoint(kk, pose.look); pose.fov = f0 + (c.fov - f0) * k; })
+        .then(() => { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; walkReset(); applyPose(c); });
+    },
     toCenter() {
       const a = {pos: pose.pos.clone(), look: pose.look.clone(), fov: pose.fov}, b = api.centerPose();
       return fly(1800, e => { const k = ease(e); pose.pos.lerpVectors(a.pos, b.pos, k); pose.look.lerpVectors(a.look, b.look, k); pose.fov = a.fov + (b.fov - a.fov) * k; }).then(() => { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; walkReset(); applyPose(b); });
@@ -1550,24 +1562,40 @@ async function boot3D() {
   const DESK_C = (() => { const a = 3.5 * Math.PI * 2 / (N + 1); return [Math.sin(a) * 6.3, Math.cos(a) * 6.3]; })();
   let nearI = -1, nearT = 0, cPitch = 0;
   /* two glowing spots on the floor, either side of the telescope: click one and you walk there */
+  const pinTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(5,7,11,.55)'; x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#ECE6D9'; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 52, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#E0563B'; x.beginPath(); x.moveTo(64, 92); x.lineTo(40, 52); x.lineTo(88, 52); x.closePath(); x.fill();   /* "go here" arrow */
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const SPOTS = [105, 255].map(deg => { const a = deg * Math.PI / 180, x = Math.sin(a) * 4, z = Math.cos(a) * 4;
     const g = new THREE.Group(); g.position.set(x, .025, z);
-    const ringM = new THREE.MeshBasicMaterial({color: 0xFFF1E0, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending});
-    const dotM = new THREE.MeshBasicMaterial({color: 0xFF7A4A, transparent: true, opacity: .38, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending});
+    const ringM = new THREE.MeshBasicMaterial({color: 0xECE6D9, transparent: true, opacity: .9, depthWrite: false});
+    const dotM = new THREE.MeshBasicMaterial({color: 0xE0563B, transparent: true, opacity: .35, depthWrite: false});
     const ring = new THREE.Mesh(new THREE.RingGeometry(.5, .64, 56), ringM); ring.rotation.x = -Math.PI / 2; g.add(ring);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(.5, 48), dotM); dot.rotation.x = -Math.PI / 2; g.add(dot);
     const hit = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({visible: false})); hit.rotation.x = -Math.PI / 2; g.add(hit);
-    obs.add(g); return {g, ring, ringM, dotM, hit, x, z, fx: 0, fz: -R}; });
-  const spotHits = SPOTS.map(p => p.hit);
-  SPOTS.forEach((p, k) => { p.hit.userData.k = k; p.fx = p.x * .35; });
-  function goSpot(k) {   /* glide around the telescope (never through it) to a floor spot, turning to face the back of the dome */
-    const p = SPOTS[k]; if (cur >= 0) toWalk();
+    /* a small floating marker above the spot (no glow), so it can be seen from across the room */
+    const beamM = new THREE.SpriteMaterial({map: pinTex, transparent: true, depthWrite: false, toneMapped: false});
+    const beam = new THREE.Sprite(beamM); beam.scale.set(.62, .62, 1); beam.position.y = 1.15; g.add(beam);
+    obs.add(g); return {g, ring, ringM, dotM, beamM, hit, beam, x, z, fx: 0, fz: -R}; });
+  const spotHits = SPOTS.flatMap(p => [p.hit, p.beam]);
+  SPOTS.forEach((p, k) => { p.hit.userData.k = k; p.beam.userData.k = k; p.fx = p.x * .35; });
+  function goSpot(k) { const p = SPOTS[k]; keepPitch = false; return goTo(p.x, p.z, p.fx, p.fz); }
+  function goFloor(x, z) {   /* tap or click the floor: walk there, facing the way you walked */
+    let r = Math.hypot(x, z); if (r > 6.4) { x *= 6.4 / r; z *= 6.4 / r; } if (r < 3) { const k = 3 / Math.max(r, 1e-3); x *= k; z *= k; }
+    const dx = x - DESK_C[0], dz = z - DESK_C[1], dd = Math.hypot(dx, dz); if (dd < 1.15) { x = DESK_C[0] + dx / dd * 1.15; z = DESK_C[1] + dz / dd * 1.15; }
+    const sx = cur >= 0 ? pose.pos.x : walk.x, sz = cur >= 0 ? pose.pos.z : walk.z, L = Math.hypot(x - sx, z - sz) || 1;
+    keepPitch = true; return goTo(x, z, x + (x - sx) / L * 4, z + (z - sz) / L * 4);
+  }
+  let keepPitch = false;
+  function goTo(px, pz, fx, fz) {   /* glide around the telescope (never through it) to a point on the floor */
+    const p = {x: px, z: pz, fx, fz}; if (cur >= 0) toWalk();
     const a0 = Math.atan2(walk.x, walk.z), r0 = Math.hypot(walk.x, walk.z), a1 = Math.atan2(p.x, p.z), r1 = Math.hypot(p.x, p.z);
     let da = a1 - a0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     const y0 = cYaw; let y1 = Math.atan2(p.fx - p.x, p.fz - p.z) - baseYaw(); while (y1 - y0 > Math.PI) y1 -= Math.PI * 2; while (y1 - y0 < -Math.PI) y1 += Math.PI * 2;
-    const p0 = cPitch; state = 'flying'; hintOff();
-    return fly(1700, e => { const k2 = ease(e), a = a0 + da * k2, r = r0 + (r1 - r0) * k2;
-      walk.x = walk.tx = Math.sin(a) * r; walk.z = walk.tz = Math.cos(a) * r; cPitch = p0 * (1 - k2); lookCenter(y0 + (y1 - y0) * k2); })
+    const p0 = cPitch, dur = Math.max(700, Math.min(1800, Math.hypot(p.x - walk.x, p.z - walk.z) * 260)); state = 'flying'; hintOff();
+    return fly(dur, e => { const k2 = ease(e), a = a0 + da * k2, r = r0 + (r1 - r0) * k2;
+      walk.x = walk.tx = Math.sin(a) * r; walk.z = walk.tz = Math.cos(a) * r; if (!keepPitch) cPitch = p0 * (1 - k2); lookCenter(y0 + (y1 - y0) * k2); })
       .then(() => { wOff = cYaw + ptr.sx * 1.6; state = 'hall'; });
   }
   function walkReset() { const c = api.centerPose(); walk.x = walk.tx = c.pos.x; walk.z = walk.tz = c.pos.z; walk.y = c.pos.y; }
@@ -1605,7 +1633,11 @@ async function boot3D() {
   addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; mouseLook = e.pointerType === 'mouse'; });
   /* on the homepage, clicking or tapping the dome itself walks you in, like "Explore the dome" */
   let landT = 0;
-  const onDome = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera); return ray.intersectObject(obs, true).length > 0; };
+  const domeProxy = new THREE.Group(); scene.add(domeProxy);
+  { const inv = new THREE.MeshBasicMaterial({visible: false});
+    domeProxy.add(new THREE.Mesh(new THREE.CylinderGeometry(R + .4, R + .4, H + .2, 32), inv).translateY((H + .2) / 2));
+    domeProxy.add(new THREE.Mesh(new THREE.SphereGeometry(R + .5, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), inv).translateY(H)); }
+  const onDome = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera); return ray.intersectObject(domeProxy, true).length > 0; };
   canvas.addEventListener('click', e => { if (state === 'landing' && !$('enterBtn').disabled && onDome(e)) location.hash = 'dome'; });
   canvas.addEventListener('pointermove', e => {
     if (state === 'landing') { const t = performance.now(); if (t - landT > 90) { landT = t; canvas.style.cursor = e.pointerType === 'mouse' && !$('enterBtn').disabled && onDome(e) ? 'pointer' : ''; } return; }
@@ -1614,14 +1646,14 @@ async function boot3D() {
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) {
         down.moved = true; down.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
-        if (cur >= 0 && down.axis === 'y') { toWalk(); down.yaw = cYaw; down.w = wOff; down.x = e.clientX; }
+        if (cur >= 0 && down.axis === 'y') { toWalk(); down.yaw = cYaw; down.w = wOff; down.x = e.clientX; down.y = e.clientY; down.pitch = cPitch; }
       }
       if (down.moved) {
         canvas.style.cursor = 'grabbing';
         if (cur < 0) {
           const ddx = e.clientX - down.x;
-          if (mouseLook) wOff = down.w - ddx * PX(); else cYaw = down.yaw - ddx * PX();
-          walkBy(-(e.clientY - down.ly) * .022); down.ly = e.clientY;
+          if (mouseLook) { wOff = down.w - ddx * PX(); walkBy(-(e.clientY - down.ly) * .022); down.ly = e.clientY; }
+          else { cYaw = down.yaw - ddx * PX(); cPitch = Math.max(-.4, Math.min(1.15, down.pitch - (e.clientY - down.y) * PX())); }
         }
         else { theta = down.th + dx * PX(); applyPose(hallPose(theta)); const ni = nearest(theta); if (ni !== cur) { cur = ni; setHall(cur); } }
         return;
@@ -1634,7 +1666,7 @@ async function boot3D() {
   });
   canvas.addEventListener('pointerdown', e => {
     if (state !== 'hall' || flight) { down = null; return; }
-    down = {x: e.clientX, y: e.clientY, ly: e.clientY, th: theta, yaw: cYaw, w: wOff, moved: false};
+    down = {x: e.clientX, y: e.clientY, ly: e.clientY, th: theta, yaw: cYaw, w: wOff, pitch: cPitch, moved: false};
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener('pointercancel', () => { down = null; });
@@ -1659,7 +1691,12 @@ async function boot3D() {
     const sh = ray.intersectObjects(spotHits.filter(h => h.parent.visible))[0];
     if (sh) { goSpot(sh.object.userData.k); return; }
     const hit = ray.intersectObjects(photos)[0];
-    if (!hit) return; const i = hit.object.userData.i;
+    if (!hit) {   /* the floor: walk there */
+      if (ray.ray.direction.y < -.02) { const tt = -ray.ray.origin.y / ray.ray.direction.y, fx = ray.ray.origin.x + ray.ray.direction.x * tt, fz = ray.ray.origin.z + ray.ray.direction.z * tt;
+        if (Math.hypot(fx, fz) < R - .3) goFloor(fx, fz); }
+      return;
+    }
+    const i = hit.object.userData.i;
     if (i === cur || cur < 0) location.hash = ROOMS[i].id; else { const dd = ((i - cur + N + N / 2) % N) - N / 2; step(Math.sign(dd) || 1); }
   });
 
@@ -1674,11 +1711,11 @@ async function boot3D() {
     ptr.sx += (ptr.x - ptr.sx) * .05; ptr.sy += (ptr.y - ptr.sy) * .05;
     for (const p of SPOTS) { const here = cur < 0 && Math.hypot(walk.x - p.x, walk.z - p.z) < 1.1;
       p.g.visible = !here && (state === 'hall' || state === 'flying'); const pul = 1 + .07 * Math.sin(t * 2.6);
-      p.ring.scale.setScalar(p.hot ? 1.15 : pul); p.ringM.opacity = 1; p.dotM.opacity = p.hot ? .6 : .38; }
+      p.ring.scale.setScalar(p.hot ? 1.15 : pul); p.ringM.opacity = .9; p.dotM.opacity = p.hot ? .6 : .35; p.beam.position.y = 1.15 + .06 * Math.sin(t * 2.2); p.beam.scale.setScalar(p.hot ? .72 : .62); }
     if (state === 'hall' && cur < 0 && !flight) {
       const c = api.centerPose();
       walk.x += (walk.tx - walk.x) * .14; walk.z += (walk.tz - walk.z) * .14; walk.y += (c.pos.y - walk.y) * .08; pose.fov += (c.fov - pose.fov) * .08;
-      if (mouseLook) { const tgt = wOff - ptr.sx * 1.6; cPitch += (Math.min(1.15, Math.max(0, -ptr.sy - .2) * 1.6) - cPitch) * .06; lookCenter(cYaw + (tgt - cYaw) * .06); } else { cPitch += (0 - cPitch) * .08; lookCenter(cYaw); }
+      if (mouseLook) { const tgt = wOff - ptr.sx * 1.6; cPitch += (Math.min(1.15, Math.max(0, -ptr.sy - .2) * 1.6) - cPitch) * .06; lookCenter(cYaw + (tgt - cYaw) * .06); } else lookCenter(cYaw);
       if (now - nearT > 150) { nearT = now; const ni = nearDoor(); if (ni !== nearI) { nearI = ni; setNear(ni); } }
     } else nearI = -1;
     camera.position.copy(pose.pos);
