@@ -1525,7 +1525,12 @@ async function boot3D() {
     pose.pos.copy(c.pos); pose.look.set(c.pos.x + Math.sin(y0) * r, c.look.y, c.pos.z + Math.cos(y0) * r); pose.fov = c.fov;
   }
   addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; mouseLook = e.pointerType === 'mouse'; });
+  /* on the homepage, clicking or tapping the dome itself walks you in, like "Explore the dome" */
+  let landT = 0;
+  const onDome = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera); return ray.intersectObject(obs, true).length > 0; };
+  canvas.addEventListener('click', e => { if (state === 'landing' && !$('enterBtn').disabled && onDome(e)) location.hash = 'dome'; });
   canvas.addEventListener('pointermove', e => {
+    if (state === 'landing') { const t = performance.now(); if (t - landT > 90) { landT = t; canvas.style.cursor = e.pointerType === 'mouse' && !$('enterBtn').disabled && onDome(e) ? 'pointer' : ''; } return; }
     if (state !== 'hall') { canvas.style.cursor = ''; return; }
     if (down && !flight) {
       const dx = e.clientX - down.x;
