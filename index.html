@@ -109,6 +109,7 @@ button,.btn{font:inherit;cursor:pointer}
 #hall a,#hall button{pointer-events:auto}
 .h-ch{margin:0 0 2px;font-size:clamp(22px,2vw,30px);color:var(--ha)}
 #hall h2{margin:0;font-size:clamp(72px,10vw,150px)}
+.h-line:empty{display:none}
 .h-line{margin:10px 0 18px;color:#D7D1C4;font-size:16px;max-width:40ch}
 .nb{display:flex;gap:28px}
 .nb button{background:none;border:0;color:var(--paper);text-align:left;display:flex;flex-direction:column;gap:0;padding:6px 0;min-height:44px}
@@ -120,7 +121,8 @@ button,.btn{font:inherit;cursor:pointer}
 .h-doors a{color:var(--paper);text-decoration:none;font-size:15px;padding:9px 16px;border:1px solid rgba(236,230,217,.38);border-radius:999px;background:rgba(5,7,11,.35);backdrop-filter:blur(4px);transition:border-color .2s,color .2s}
 .h-doors a:hover,.h-doors a:focus-visible{color:var(--ha);border-color:var(--ha)}
 #hall.center .nb{visibility:hidden}
-.hint{position:absolute;top:84px;left:clamp(16px,3.5vw,48px);font-size:13px;color:var(--mute);margin:0}
+.hint.off{opacity:0;pointer-events:none}
+.hint{transition:opacity .6s;position:absolute;top:84px;left:clamp(16px,3.5vw,48px);font-size:13px;color:var(--mute);margin:0}
 </style>
   <section id="hall" hidden aria-live="polite">
     <div>
@@ -134,8 +136,8 @@ button,.btn{font:inherit;cursor:pointer}
       <button type="button" id="hNext"><span class="ser" id="nCh">Next →</span><span class="disp" id="nName">Papers</span></button>
     </nav>
   </section>
-  <p class="hint" id="hint" hidden>Move the mouse or scroll to look around (drag on a phone). Click a doorway to go in.</p>
-  <script>if (matchMedia('(pointer:coarse)').matches) document.getElementById('hint').textContent = 'Drag to look around. Tap a doorway to go in.';</script>
+  <p class="hint" id="hint" hidden>Scroll or use the arrow keys to walk, move the mouse to look around. Click a doorway to go in.</p>
+  <script>if (matchMedia('(pointer:coarse)').matches) document.getElementById('hint').textContent = 'Drag sideways to look around, drag up to walk. Tap a doorway to go in.';</script>
 </div>
 
 <style>
@@ -473,9 +475,9 @@ html.st-open{overflow:hidden}
 {
 /* ---------- content ---------- */
 const ROOMS = [
-  {id:'research', ch:'I',  name:'Research', img:'img/door-research.jpg', alt:'Star-forming clumps in a galaxy, seen in ultraviolet light with JWST', line:'Giant star-forming clumps in galaxies at 0.5 ≤ z ≤ 3.'},
-  {id:'papers',   ch:'II', name:'Publications', img:'img/mtwilson-100in.jpg', alt:'The 100-inch Hooker telescope at Mount Wilson', line:'One first-author paper submitted, two co-authored.', title:'Publications'},
-  {id:'talks',    ch:'III',name:'Talks & posters', img:'img/door-talks.jpg', alt:'My poster at the Santa Cruz Galaxy Workshop', line:'Conference talks, seminars and posters.', head:'img/milky-way.jpg'},
+  {id:'research', ch:'I',  name:'Research', img:'img/door-research.jpg', alt:'Star-forming clumps in a galaxy, seen in ultraviolet light with JWST', line:'Giant star-forming clumps in galaxies.'},
+  {id:'papers',   ch:'II', name:'Publications', img:'img/mtwilson-100in.jpg', alt:'The 100-inch Hooker telescope at Mount Wilson', line:'', title:'Publications'},
+  {id:'talks',    ch:'III',name:'Talks & posters', img:'img/door-talks.jpg', alt:'My poster at the Santa Cruz Galaxy Workshop', line:'Conference talks, seminars and posters.'},
   {id:'teaching', ch:'IV', name:'Teaching', img:'img/door-teaching.jpg', alt:'Notes with comments from my students', line:'Physics labs and discussion sections at UCR since 2023.'},
   {id:'outreach', ch:'V',  name:'Outreach', img:'img/outreach-booth.jpg', alt:'Niloofar at a UCR astronomy outreach table', line:'AURORA, Astrobites, and public telescope nights.', head:'img/outreach-booth.jpg', title:'Outreach & community engagement'},
   {id:'lens',     ch:'VI', name:'Photo gallery', img:'img/joshua-trails.jpg', alt:'Star trails over rocks in Joshua Tree', line:'Night skies, observatories, nature, art and life.', title:'Photo gallery'},
@@ -683,8 +685,9 @@ const idx = id => ROOMS.findIndex(r => r.id === id);
 
 /* build room pages + menu */
 const GX = '<svg class="mi gx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.3"/><path d="M12 9.2C15.6 7.6 20.2 9.4 20.6 13.6 21 17.8 16.4 20.9 11.7 20.3M12 14.8C8.4 16.4 3.8 14.6 3.4 10.4 3 6.2 7.6 3.1 12.3 3.7"/></svg>';
+const SEQ = [...ROOMS, ...PAGES];   /* the order of Previous / Next on the pages: every room, then the CV */
 const roomHTML = (r, i, nav) => {
-  const p = ROOMS[(i + N - 1) % N], n = ROOMS[(i + 1) % N];
+  const si = SEQ.indexOf(r), p = SEQ[(si + SEQ.length - 1) % SEQ.length], n = SEQ[(si + 1) % SEQ.length];
   const top = `<div class="r-top"><a href="#dome"><span aria-hidden="true">←</span> Back to the dome</a><button type="button" class="menu-btn" data-open-menu aria-controls="menu">${GX}<span>Menu</span></button></div>`;
   const tw = Array.from({length: 9}, (_, k) => `<i style="left:${(k * 37 + 11 + i * 7) % 97}%;top:${(k * 53 + 17 + i * 13) % 83}%;animation-delay:${(k * .7) % 4}s"></i>`).join('');
   const T = r.title || r.name, long = T.length > 16;
@@ -699,7 +702,7 @@ const roomHTML = (r, i, nav) => {
   </div></nav>`}
 </article>`;
 };
-$('rooms').innerHTML = ROOMS.map((r, i) => roomHTML(r, i)).join('') + PAGES.map((r, i) => roomHTML(r, i + 3, false)).join('');
+$('rooms').innerHTML = ROOMS.map((r, i) => roomHTML(r, i)).join('') + PAGES.map((r, i) => roomHTML(r, i + 3)).join('');
 $('menuList').innerHTML = [['#home', '', 'Home'], ['#about', '', 'About me'], ['#research', '', 'Research'], ['#papers', '', 'Publications'], ['#talks', '', 'Talks & posters'], ['#teaching', '', 'Teaching'],
   ['#outreach', '', 'Outreach & community engagement'], ['#lens', '', 'Photo gallery'], ['#cv', '', 'CV'], ['#contact', '', 'Contact']]
   .map(([h, k, t]) => `<li><a href="${h}"><span class="ser">${k}</span><span class="disp">${t}</span></a></li>`).join('');
@@ -789,9 +792,18 @@ function showUI(s) {
   $('hint').hidden = s !== 'hall';
   $('scrim').hidden = s !== 'hall';
 }
+let hintDone = false;
+function hintOff() { if (hintDone) return; hintDone = true; $('hint').classList.add('off'); }
+function setNear(i) {   /* while walking, name the doorway you're facing */
+  if (i < 0) { setHall(-1); return; }
+  const r = ROOMS[i]; $('hall').classList.add('center'); $('hDoors').hidden = true; $('hEnter').hidden = false;
+  $('hName').textContent = r.name; $('hName').style.fontSize = r.name.length > 16 ? 'clamp(46px,6vw,96px)' : '';
+  $('hLine').textContent = r.line; $('hEnter').href = '#' + r.id;
+}
 function setHall(i) {
+  $('hint').classList.toggle('off', hintDone || i >= 0);
   const c = i < 0; $('hall').classList.toggle('center', c); $('hDoors').hidden = !c; $('hEnter').hidden = c;
-  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = matchMedia('(pointer:coarse)').matches ? 'Drag to look around and tap a doorway, or pick a room:' : 'Look around and click a doorway, or pick a room:'; return; }
+  if (c) { $('hName').textContent = 'Choose a door'; $('hName').style.fontSize = ''; $('hLine').textContent = matchMedia('(pointer:coarse)').matches ? 'Drag sideways to look, drag up to walk. Tap a doorway, or pick a room:' : 'Scroll or use the arrow keys to walk around. Click a doorway, or pick a room:'; return; }
   const r = ROOMS[i], p = ROOMS[(i + N - 1) % N], n = ROOMS[(i + 1) % N];
   $('hName').textContent = r.name; $('hName').style.fontSize = r.name.length > 16 ? 'clamp(46px,6vw,96px)' : '';
   $('hLine').textContent = r.line;
@@ -872,7 +884,7 @@ async function route() {
     }
     if (state === 'hall' && gl) {
       state = 'flying'; showUI('flying');
-      if (cur < 0) await gl.leaveCenter(ri); else if (ri !== cur) await gl.turn(ri);
+      if (cur < 0) { if (!gl.nearSide(ri)) await gl.leaveCenter(ri); } else if (ri !== cur) await gl.turn(ri);
       cur = ri; const fl = gl.enter(ri); await new Promise(r => setTimeout(r, RM ? 0 : 420));
       await fade(true); await fl; showRoom(h); state = 'room'; if (sub) openStory(h, sub); await fade(false); return;
     }
@@ -928,8 +940,11 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('story').hidden) { location.hash = location.hash.split('/')[0]; return; }
   if (e.key === 'Escape') { if (!$('menu').hidden) { closeMenu(); $('menuBtn').focus(); } else if (state === 'room') location.hash = 'dome'; }
   if (state !== 'hall' || e.target.closest('input,textarea')) return;
-  if (e.key === 'ArrowLeft') step(-1);
-  if (e.key === 'ArrowRight') step(1);
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (gl && (k === 'ArrowUp' || k === 'w' || k === 'ArrowDown' || k === 's')) { e.preventDefault(); if (cur >= 0) gl.toWalk(); gl.walkBy(k === 'ArrowUp' || k === 'w' ? .4 : -.4); return; }
+  if (gl && cur < 0 && (k === 'ArrowLeft' || k === 'a' || k === 'ArrowRight' || k === 'd')) { e.preventDefault(); gl.turnBy(k === 'ArrowLeft' || k === 'a' ? .1 : -.1); return; }
+  if (k === 'ArrowLeft') step(-1);
+  if (k === 'ArrowRight') step(1);
 });
 document.addEventListener('click', e => {
   const j = e.target.closest('[data-jump]'); if (j) { $(j.dataset.jump).scrollIntoView({behavior: RM ? 'auto' : 'smooth'}); return; }
@@ -1451,7 +1466,7 @@ async function boot3D() {
       return fly(dur, e => { theta = from + (to - from) * ease(e); applyPose(hallPose(theta)); }).then(() => { theta = ANG(i); });
     },
     enter(i) {
-      const a = hallPose(ANG(i)), b = hallPose(ANG(i), 4.4, 0); b.fov = 46;
+      const a = {pos: pose.pos.clone(), look: pose.look.clone(), fov: pose.fov}, b = hallPose(ANG(i), Math.max(4.4, Math.min(6.4, Math.hypot(a.pos.x, a.pos.z) + .6)), 0); b.fov = 46;
       return fly(1100, e => { const k = ease(e); pose.pos.lerpVectors(a.pos, b.pos, k); pose.look.lerpVectors(a.look, b.look, k); pose.fov = a.fov + (b.fov - a.fov) * k; });
     },
     backOut(i) {
@@ -1459,10 +1474,14 @@ async function boot3D() {
       return fly(1200, e => { const k = ease(e); pose.pos.lerpVectors(a.pos, b.pos, k); pose.look.lerpVectors(a.look, b.look, k); pose.fov = a.fov + (b.fov - a.fov) * k; });
     },
     centerPose() { const port = innerWidth / innerHeight < .9; return {pos: V(0, 2.35, 7.15), look: V(0, 2.75, -4), fov: port ? 84 : 72}; },
-    atCenter() { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; applyPose(api.centerPose()); setTrails(false); },
+    atCenter() { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; walkReset(); applyPose(api.centerPose()); setTrails(false); },
+    walkBy(d) { walkBy(d); },
+    turnBy(a) { wOff += a; if (!mouseLook) cYaw += a; },
+    toWalk() { toWalk(); },
+    nearSide(i) { let d = Math.atan2(pose.pos.x, pose.pos.z) - ANG(i); while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return Math.hypot(pose.pos.x, pose.pos.z) > 2 && Math.abs(d) < 1.25; },
     toCenter() {
       const a = {pos: pose.pos.clone(), look: pose.look.clone(), fov: pose.fov}, b = api.centerPose();
-      return fly(1800, e => { const k = ease(e); pose.pos.lerpVectors(a.pos, b.pos, k); pose.look.lerpVectors(a.look, b.look, k); pose.fov = a.fov + (b.fov - a.fov) * k; }).then(() => { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; applyPose(b); });
+      return fly(1800, e => { const k = ease(e); pose.pos.lerpVectors(a.pos, b.pos, k); pose.look.lerpVectors(a.look, b.look, k); pose.fov = a.fov + (b.fov - a.fov) * k; }).then(() => { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; walkReset(); applyPose(b); });
     },
     /* walk on an arc between the middle (in front of the telescope) and a doorway, never through the pier */
     arc(i, out) {
@@ -1471,14 +1490,15 @@ async function boot3D() {
       const yp = p => { const v = p.look.clone().sub(p.pos).normalize(); return [Math.atan2(v.x, v.z), Math.asin(v.y)]; };
       const [yC, pC] = yp(c), [yH, pH] = yp(h);
       let dy = yH - yC; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+      const a0 = out ? 0 : Math.atan2(c.pos.x, c.pos.z); while (th - a0 > Math.PI) th -= Math.PI * 2; while (th - a0 < -Math.PI) th += Math.PI * 2;
       cYaw = 0; wOff = 0;
       return fly(out ? 2000 : 1900, e => {
         const k0 = ease(e), k = out ? 1 - k0 : k0;
-        const a = th * k, r = rC + (rH - rC) * k * k, yaw = yC + dy * k, pit = pC + (pH - pC) * k;
+        const a = a0 + (th - a0) * k, r = rC + (rH - rC) * k * k, yaw = yC + dy * k, pit = pC + (pH - pC) * k;
         pose.pos.set(Math.sin(a) * r, c.pos.y + (h.pos.y - c.pos.y) * k, Math.cos(a) * r);
         pose.look.set(pose.pos.x + Math.sin(yaw) * Math.cos(pit) * 6, pose.pos.y + Math.sin(pit) * 6, pose.pos.z + Math.cos(yaw) * Math.cos(pit) * 6);
         pose.fov = c.fov + (h.fov - c.fov) * k;
-      }).then(() => { if (out) { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; applyPose(c); } else { theta = ANG(i); applyPose(h); } });
+      }).then(() => { if (out) { theta = 0; cYaw = 0; wOff = 0; anchor = ptr.sx; walkReset(); applyPose(c); } else { theta = ANG(i); applyPose(h); } });
     },
     leaveCenter(i) { return api.arc(i, false); },
     backToCenter(i) { return api.arc(i, true); },
@@ -1519,10 +1539,41 @@ async function boot3D() {
   const SLOT = Math.PI * 2 / (N + 1), PX = () => 1.7 / Math.max(innerWidth, 320);   // a full-width drag turns about two doors
   const nearest = th => { let s0 = Math.round((((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / SLOT) % (N + 1);
     if (s0 === 0) s0 = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) < Math.PI ? 1 : N; return s0 - 1; };
-  function lookCenter(y) {   /* stand still in the middle and turn your head */
-    cYaw = Math.max(-2.2, Math.min(2.2, y)); const c = api.centerPose(), v = c.look.clone().sub(c.pos);
-    const r = Math.hypot(v.x, v.z), y0 = Math.atan2(v.x, v.z) + cYaw;
-    pose.pos.copy(c.pos); pose.look.set(c.pos.x + Math.sin(y0) * r, c.look.y, c.pos.z + Math.cos(y0) * r); pose.fov = c.fov;
+  /* walking: you can stroll anywhere on the floor, around the telescope, up to the doors */
+  const walk = {x: 0, z: 7.15, y: 2.35, tx: 0, tz: 7.15};
+  const DESK_C = (() => { const a = 3.5 * Math.PI * 2 / (N + 1); return [Math.sin(a) * 6.3, Math.cos(a) * 6.3]; })();
+  let nearI = -1, nearT = 0, cPitch = 0;
+  function walkReset() { const c = api.centerPose(); walk.x = walk.tx = c.pos.x; walk.z = walk.tz = c.pos.z; walk.y = c.pos.y; }
+  function walkBy(d) {
+    const v = pose.look.clone().sub(pose.pos), yaw = Math.atan2(v.x, v.z);
+    let x = walk.tx + Math.sin(yaw) * d, z = walk.tz + Math.cos(yaw) * d, r = Math.hypot(x, z);
+    const rMax = 6.4, rMin = 3.0;
+    if (r > rMax && r > Math.hypot(walk.tx, walk.tz) - 1e-6) { const k = Math.max(rMax, Math.hypot(walk.tx, walk.tz)) / r; x *= k; z *= k; }
+    if (r < rMin) { const k = rMin / Math.max(r, 1e-3); x *= k; z *= k; }
+    const dx = x - DESK_C[0], dz = z - DESK_C[1], dd = Math.hypot(dx, dz);
+    if (dd < 1.15) { x = DESK_C[0] + dx / dd * 1.15; z = DESK_C[1] + dz / dd * 1.15; }
+    walk.tx = x; walk.tz = z; hintOff();
+  }
+  function baseYaw() { const c = api.centerPose(), v = c.look.clone().sub(c.pos); return Math.atan2(v.x, v.z); }
+  function toWalk() {   /* from standing at a doorway, start walking from right there */
+    if (cur < 0 || flight) return;
+    const v = pose.look.clone().sub(pose.pos);
+    cYaw = Math.atan2(v.x, v.z) - baseYaw(); wOff = cYaw + ptr.sx * 1.6; anchor = ptr.sx;
+    walk.x = walk.tx = pose.pos.x; walk.z = walk.tz = pose.pos.z; walk.y = pose.pos.y;
+    cur = -1; nearI = -1; setHall(-1);
+  }
+  function nearDoor() {   /* the doorway you're walking toward; a little sticky so the label doesn't flicker */
+    const v = pose.look.clone().sub(pose.pos); v.y = 0; v.normalize();
+    const fit = i => { const a = ANG(i), dx = Math.sin(a) * (R - .14) - walk.x, dz = Math.cos(a) * (R - .14) - walk.z, d = Math.hypot(dx, dz); return [d, (dx * v.x + dz * v.z) / d]; };
+    if (nearI >= 0) { const [d, c] = fit(nearI); if (d < 6 && c > .72) return nearI; }
+    let best = -1, bd = 5.2;
+    for (let i = 0; i < N; i++) { const [d, c] = fit(i); if (d < bd && c > .88) { bd = d; best = i; } }
+    return best;
+  }
+  function lookCenter(y) {   /* stand where you are and turn your head */
+    cYaw = y; const c = api.centerPose(), v = c.look.clone().sub(c.pos);
+    const r = Math.hypot(v.x, v.z), y0 = Math.atan2(v.x, v.z) + cYaw, pt = Math.atan2(c.look.y - c.pos.y, r) + cPitch;   /* move the mouse up to look up at the sky */
+    pose.pos.set(walk.x, walk.y, walk.z); pose.look.set(walk.x + Math.sin(y0) * Math.cos(pt) * r, walk.y + Math.sin(pt) * r, walk.z + Math.cos(y0) * Math.cos(pt) * r);
   }
   addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; mouseLook = e.pointerType === 'mouse'; });
   /* on the homepage, clicking or tapping the dome itself walks you in, like "Explore the dome" */
@@ -1533,12 +1584,19 @@ async function boot3D() {
     if (state === 'landing') { const t = performance.now(); if (t - landT > 90) { landT = t; canvas.style.cursor = e.pointerType === 'mouse' && !$('enterBtn').disabled && onDome(e) ? 'pointer' : ''; } return; }
     if (state !== 'hall') { canvas.style.cursor = ''; return; }
     if (down && !flight) {
-      const dx = e.clientX - down.x;
-      if (!down.moved && Math.abs(dx) > 6) down.moved = true;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) > 6) {
+        down.moved = true; down.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+        if (cur >= 0 && down.axis === 'y') { toWalk(); down.yaw = cYaw; down.w = wOff; down.x = e.clientX; }
+      }
       if (down.moved) {
         canvas.style.cursor = 'grabbing';
-        if (cur < 0) { if (mouseLook) wOff = Math.max(-1.6, Math.min(1.6, down.w + dx * PX())); else lookCenter(down.yaw + dx * PX()); }
-        else { theta = down.th - dx * PX(); applyPose(hallPose(theta)); const ni = nearest(theta); if (ni !== cur) { cur = ni; setHall(cur); } }
+        if (cur < 0) {
+          const ddx = e.clientX - down.x;
+          if (mouseLook) wOff = down.w - ddx * PX(); else cYaw = down.yaw - ddx * PX();
+          walkBy(-(e.clientY - down.ly) * .022); down.ly = e.clientY;
+        }
+        else { theta = down.th + dx * PX(); applyPose(hallPose(theta)); const ni = nearest(theta); if (ni !== cur) { cur = ni; setHall(cur); } }
         return;
       }
     }
@@ -1548,7 +1606,7 @@ async function boot3D() {
   });
   canvas.addEventListener('pointerdown', e => {
     if (state !== 'hall' || flight) { down = null; return; }
-    down = {x: e.clientX, th: theta, yaw: cYaw, w: wOff, moved: false};
+    down = {x: e.clientX, y: e.clientY, ly: e.clientY, th: theta, yaw: cYaw, w: wOff, moved: false};
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener('pointercancel', () => { down = null; });
@@ -1556,8 +1614,10 @@ async function boot3D() {
   addEventListener('wheel', e => {
     if (state !== 'hall' || flight || !$('menu').hidden) return;
     e.preventDefault(); mouseLook = true;
-    const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
-    if (cur < 0) { wOff = Math.max(-1.6, Math.min(1.6, wOff - d * .0022)); return; }
+    const m = e.deltaMode === 1 ? 16 : 1, sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    const d = (sideways ? e.deltaX : e.deltaY) * m;
+    if (!sideways && cur >= 0) toWalk();
+    if (cur < 0) { if (sideways) { wOff -= d * .0022; if (!mouseLook) cYaw -= d * .0022; } else walkBy(d * .005); return; }
     theta += d * .0022; applyPose(hallPose(theta));
     const ni = nearest(theta); if (ni !== cur) { cur = ni; setHall(cur); }
     clearTimeout(wheelSnap);
@@ -1582,7 +1642,12 @@ async function boot3D() {
     const t = (now - t0) / 1000;
     if (!RM) sky.quaternion.setFromAxisAngle(POLE, -t * .035);
     ptr.sx += (ptr.x - ptr.sx) * .05; ptr.sy += (ptr.y - ptr.sy) * .05;
-    if (state === 'hall' && cur < 0 && !flight && mouseLook) { const tgt = wOff - (ptr.sx - anchor) * 1.25; lookCenter(cYaw + (tgt - cYaw) * .06); }
+    if (state === 'hall' && cur < 0 && !flight) {
+      const c = api.centerPose();
+      walk.x += (walk.tx - walk.x) * .14; walk.z += (walk.tz - walk.z) * .14; walk.y += (c.pos.y - walk.y) * .08; pose.fov += (c.fov - pose.fov) * .08;
+      if (mouseLook) { const tgt = wOff - ptr.sx * 1.6; cPitch += (Math.max(-.45, Math.min(1.15, -ptr.sy * 1.3)) - cPitch) * .06; lookCenter(cYaw + (tgt - cYaw) * .06); } else { cPitch += (0 - cPitch) * .08; lookCenter(cYaw); }
+      if (now - nearT > 150) { nearT = now; const ni = nearDoor(); if (ni !== nearI) { nearI = ni; setNear(ni); } }
+    } else nearI = -1;
     camera.position.copy(pose.pos);
     tmp.copy(pose.look);
     const par = RM ? 0 : (state === 'landing' ? .5 : state === 'hall' && cur >= 0 ? .55 : 0);
